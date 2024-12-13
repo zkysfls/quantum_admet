@@ -10,14 +10,14 @@ from elivagar.metric_computation.compute_composite_scores import compute_composi
 
 def train_elivagar_circuits(circ_dir, dataset, embed_type, num_data_reps, device_name, num_epochs, batch_size, num_qubits, num_meas_qubits,
                             num_data_for_rep_cap, num_params_for_rep_cap, num_cdcs, num_candidates_per_circuit=100,
-                            num_circuits=2500, num_runs=5, noise_importance=0.5, results_dir=None, learning_rate=0.01):
+                            num_circuits=2500, num_runs=5, noise_importance=0.5, results_dir=None, learning_rate=0.01, file_type='txt'):
     """
     Compute the composite scores for all the circuits in a directory and train the top-ranked circuits.
     """
     loss = TQMseLoss(num_meas_qubits, num_qubits)
 
-    train_data = TorchDataset(dataset, embed_type, num_data_reps, reshape_labels=True)
-    test_data = TorchDataset(dataset, embed_type, num_data_reps, False, reshape_labels=True)
+    train_data = TorchDataset(dataset, embed_type, num_data_reps, reshape_labels=True, file_type=file_type)
+    test_data = TorchDataset(dataset, embed_type, num_data_reps, False, reshape_labels=True, file_type=file_type)
 
     train_data_loader = torch.utils.data.DataLoader(train_data, batch_size=batch_size, sampler=torch.utils.data.RandomSampler(train_data))
     test_data_loader = torch.utils.data.DataLoader(test_data, batch_size=batch_size, sampler=torch.utils.data.SequentialSampler(test_data))

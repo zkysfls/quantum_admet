@@ -157,6 +157,7 @@ def compute_clifford_nr_for_circuit(circ_dir, noisy_dev, noiseless_dev, device_n
                 actual_tvds[i] = 0.5 * np.sum(np.abs(probs_noiseless - probs_noisy))
                 
             actual_fid = 1 - np.mean(actual_tvds)
+            np.savetxt(device_noise_metric_dir + '/actual_fidelity.txt', [actual_fid]) 
     
         return clifford_fid, actual_fid
     else:

@@ -50,6 +50,11 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt'):
         x_test = x_test.reshape(x_test.shape[0], -1)
         y_train = 1 - 2 * y_train
         y_test = 1 - 2 * y_test
+    elif name == 'pampa':
+        # PAMPA dataset, already preprocessed Y to -1 and 1 and convert to morgan fingerprints
+        x_train = x_train[:, :1024]
+        x_test = x_test[:, :1024]
+        
     else:
         print('Dataset not supported!')
         return
