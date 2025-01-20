@@ -23,7 +23,8 @@ def main():
 
     parser.add_argument('--num_samples_per_class', type=int, default=16,
                         help='number of samples to use per class in the dataset')
-    
+    parser.add_argument('--imbalance', type=bool, default=False,
+                        help='If the dataset is imbalanced')
     args = parser.parse_args()
     
     if args.dataset is None:
@@ -47,7 +48,7 @@ def main():
                                  args.num_samples_per_class,
                                  args.num_param_samples, args.encoding_type, 
                                  args.num_data_reps, args.save_matrices,
-                                 args.dataset_file_extension
+                                 args.dataset_file_extension, args.imbalance
                                 )
     
 if __name__ == '__main__':

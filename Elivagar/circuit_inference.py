@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--dataset', default=None, help='which dataset to train the circuits on')
     parser.add_argument('--num_qubits', default=None, type=int, help='number of qubits used by the generated circuits')
     parser.add_argument('--num_circs', default=25, type=int, help='number of circuits to perform inference for')
+    parser.add_argument('--num_meas_qubits', type=int, default=None, help='number of qubits to measure in each circuit')
     parser.add_argument('--num_runs_per_circ', default=5, type=int, help='number of training runs for each circuit')
     parser.add_argument('--encoding_type', default=None, help='the encoding type to use for the data')
     parser.add_argument('--num_data_reps', default=None, type=int, help='the number of times to re-encode the data')
@@ -35,10 +36,12 @@ def main():
     parser.add_argument('--qubit_mapping_filename', default='qubit_mapping.txt', help='path to the qubit mapping file')
     parser.add_argument('--transpiler_opt_level', default=0, type=int, help='optimization level for the transpiler')
     parser.add_argument('--file_suffix', default='', help='file suffixes for the saved files')
+    parser.add_argument('--file_type', default='txt', help='file type for loading dataset')
     parser.add_argument('--results_save_dir', default='', help='folder to save inference results in')
     parser.add_argument('--pick_best', action='store_true', help='pick the best training runs for the circuit or not')
     parser.add_argument('--use_quantumnat', action='store_true', help='use quantumnat or not')
     parser.add_argument('--quantumnat_trained_dir', default='', help='the folder where the quantumnat-trained models are stored')
+    parser.add_argument('--is_regression', default=False, help='whether the task is regression or not')
     
     args = parser.parse_args()
     
@@ -59,7 +62,7 @@ def main():
     if args.human_design:
         args.num_circs = 1
         
-    num_meas_qubits = curr_dataset_hyperparams['num_meas_qubits']    
+    num_meas_qubits = args.num_meas_qubits   
     meas_qubits = [i for i in range(num_meas_qubits)]
     
     start = time.time()
@@ -78,8 +81,8 @@ def main():
         coupling_map, args.dataset, args.encoding_type, args.num_data_reps,
         args.num_test_samples, args.human_design, args.compute_noiseless,
         args.use_qubit_mapping, args.num_shots, args.qubit_mapping_filename,
-        args.transpiler_opt_level, args.file_suffix, index_map, args.results_save_dir,
-        args.pick_best, args.use_quantumnat, args.quantumnat_trained_dir
+        args.transpiler_opt_level, args.file_suffix, 'npy', index_map, args.results_save_dir,
+        args.pick_best, args.use_quantumnat, args.quantumnat_trained_dir, args.is_regression
     )    
     
     print('Time taken for', args.dataset, time.time() - start)

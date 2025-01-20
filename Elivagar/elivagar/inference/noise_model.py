@@ -3,7 +3,11 @@ import numpy as np
 import pickle as pkl
 import pennylane as qml
 import os
-
+from sklearn.metrics import f1_score, precision_recall_curve, auc, confusion_matrix
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
+from scipy import stats
 # from qiskit import execute
 from qiskit.primitives import BackendSamplerV2
 # from qiskit.providers.aer import AerSimulator
@@ -14,9 +18,13 @@ from qiskit.transpiler import Layout
 from elivagar.circuits.arbitrary import get_circ_params
 from elivagar.circuits.create_circuit import create_qiskit_circ, create_gate_circ
 from elivagar.inference.quantumnat import quantize_and_normalize
-from elivagar.inference.inference_metrics import mse_batch_loss, mse_vec_batch_loss, batch_acc, vec_batch_acc
+from elivagar.inference.inference_metrics import mse_batch_loss, mse_vec_batch_loss, batch_acc, vec_batch_acc, calculate_extended_metrics, plot_quantum_confusion_matrix, plot_quantum_pr_curve
 from elivagar.utils.create_noise_models import noisy_dev_from_backend, get_noise_model
 from elivagar.utils.datasets import load_dataset
+
+
+
+
 
 
 def get_params_from_tq_model(model_dir, num_params):
@@ -73,7 +81,7 @@ def tq_model_inference_on_noisy_sim_qiskit(circ_dir, device_name, num_runs, num_
                                            coupling_map, qubit_mapping, x_test, y_test, params=None, save=True,
                                            num_shots=1024, compute_noiseless=False, transpile_opt_level=0,
                                            file_suffix='', index_map=None, results_save_dir=None, pick_best=False,
-                                           use_quantumnat=False, quantumnat_trained_dir=None):
+                                           use_quantumnat=False, quantumnat_trained_dir=None, is_regression=False):
     """
     Peform inference on test data x_test using a noisy simulator noisy_dev with a trained circuit stored in circ_dir.
     """
@@ -92,7 +100,10 @@ def tq_model_inference_on_noisy_sim_qiskit(circ_dir, device_name, num_runs, num_
     
     losses_list = []
     accs_list = []
-    
+    all_metrics = []
+    all_predictions = []
+    all_probabilities = []
+
     pennylane_dev = qml.device('lightning.qubit', wires=num_qubits)
     curr_pennylane_circ = create_gate_circ(pennylane_dev, circ_gates, gate_params, inputs_bounds,
                                            weights_bounds, meas_qubits)
@@ -162,10 +173,62 @@ def tq_model_inference_on_noisy_sim_qiskit(circ_dir, device_name, num_runs, num_
         accs_list.append(acc)
         
         print(f'Loss: {val_loss} | Acc: {acc} | Noiseless Acc: {run_noiseless_acc}')
+        
 
-    if save:
-        np.savetxt(os.path.join(device_results_save_dir, f'val_losses_inference_only{file_suffix}.txt'), losses_list)
-        np.savetxt(os.path.join(device_results_save_dir, f'accs_inference_only{file_suffix}.txt'), accs_list)  
+        
+
+
+        if is_regression:
+            # Create DataFrame for plotting
+            data = pd.DataFrame({
+                'x': np.array(list(range(len(y_test.flatten()))) + list(range(len(val_exps.flatten())))),
+                'y': np.concatenate([y_test.flatten(), val_exps.flatten()]),
+                'label': ['y_test'] * len(y_test.flatten()) + ['val_exps'] * len(val_exps.flatten())
+            })
+            correlation, pvalue = stats.spearmanr(val_exps, y_test)
+            print(f'Spearman correlation: {correlation:.4f} | p-value: {pvalue:.4f}')
+            # Plot using seaborn's lmplot
+            sns.lmplot(x='x', y='y', hue='label', data=data)
+            plt.title('X_test vs y_test and val_exps')
+            plt.xlabel('X_test')
+            plt.ylabel('y')
+            plt.savefig(os.path.join(device_results_save_dir, f'lmplot_{run_index+1}.png'))
+            plt.close()
+            if save:
+                np.savetxt(os.path.join(device_results_save_dir, f'reg_val_losses_inference_only{file_suffix}.txt'), losses_list)
+                np.savetxt(os.path.join(device_results_save_dir, f'reg_val_spearmanr{file_suffix}.txt'), np.array([correlation]))
+        else:
+            # Calculate metrics
+            metrics = calculate_extended_metrics(val_exps, y_test, True, os.path.join(device_results_save_dir, f'pr_curve_{run_index+1}.png'))
+            all_metrics.append(metrics)
+            all_predictions.append(val_exps)  # Store raw predictions
+        
+            print(f'Run {run_index + 1} Metrics:')
+            for metric_name, value in metrics.items():
+                print(f'{metric_name}: {value:.4f}')
+
+            if save:
+                np.savetxt(os.path.join(device_results_save_dir, f'val_losses_inference_only{file_suffix}.txt'), losses_list)
+                np.savetxt(os.path.join(device_results_save_dir, f'accs_inference_only{file_suffix}.txt'), accs_list)
+                # Plot and save visualizations for best run
+                best_run_idx = np.argmax([m['accuracy'] for m in all_metrics])
+                plot_quantum_confusion_matrix(
+                    all_predictions[best_run_idx],
+                    y_test,
+                    os.path.join(device_results_save_dir, f'confusion_matrix{file_suffix}.png')
+                )
+                plot_quantum_pr_curve(
+                    all_predictions[best_run_idx],
+                    y_test,
+                    os.path.join(device_results_save_dir, f'pr_curve{file_suffix}.png')
+                )
+        
+                # Save additional metrics
+                with open(os.path.join(device_results_save_dir, f'detailed_metrics{file_suffix}.txt'), 'w') as f:
+                    for i, metrics in enumerate(all_metrics):
+                        f.write(f'Run {i+1}:\n')
+                        for metric_name, value in metrics.items():
+                            f.write(f'{metric_name}: {value}\n')  
         
     return losses_list, accs_list
 
@@ -219,15 +282,15 @@ def tq_model_inference_on_noisy_sim_pennylane(circ_dir, device_name, num_runs, m
 
 def run_noisy_inference_for_tq_circuits_qiskit(circ_dir, circ_prefix, num_circs, num_runs, num_qubits, meas_qubits, device_name, noise_model, basis_gates,
                                                coupling_map, dataset, embed_type, num_data_reps, num_test_samples=None, human_design=False, compute_noiseless=False,
-                                               use_qubit_mapping=False, num_shots=1024, qubit_mapping_file_name=None, transpile_opt_level=0, file_suffix='',
-                                               index_map=None, results_save_dir=None, pick_best=False, use_quantumnat=False, quantumnat_trained_dir=None):
+                                               use_qubit_mapping=False, num_shots=1024, qubit_mapping_file_name=None, transpile_opt_level=0, file_suffix='', file_type='npy',
+                                               index_map=None, results_save_dir=None, pick_best=False, use_quantumnat=False, quantumnat_trained_dir=None, is_regression=False):
     """
     Run noisy inference for TQ circuits in the same folder - used to perform infrence for all ex. random, human designed, etc. circuits with one call.
     """
 
     
 
-    x_train, y_train, x_test, y_test = load_dataset(dataset, embed_type, num_data_reps)
+    x_train, y_train, x_test, y_test = load_dataset(dataset, embed_type, num_data_reps, file_type, is_regression)
     
     if noise_model is None and 'ibm' in device_name:
         noise_model, basis_gates, coupling_map = get_noise_model(device_name)
@@ -267,7 +330,7 @@ def run_noisy_inference_for_tq_circuits_qiskit(circ_dir, circ_prefix, num_circs,
             noisy_dev, basis_gates, coupling_map, qubit_mapping,
             x_test, y_test, None, True, num_shots, compute_noiseless,
             transpile_opt_level, file_suffix, index_map, curr_results_save_dir,
-            pick_best, use_quantumnat, quantumnat_trained_dir
+            pick_best, use_quantumnat, quantumnat_trained_dir, is_regression
         )
         
         all_accs.append(accs_list[0])

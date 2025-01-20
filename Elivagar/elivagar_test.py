@@ -30,10 +30,10 @@ reload(elivagar.metric_computation.compute_clifford_nr)
 reload(elivagar.metric_computation.compute_rep_cap)
 reload(elivagar.circuits.device_aware)
 
-num_qubits = 10
+num_qubits = 7
 num_meas_qubits = 1
 num_params = 32
-num_embeds = 1024
+num_embeds = 128
 
 num_circs = 250
 add_rotations = True
@@ -48,11 +48,11 @@ service = QiskitRuntimeService(channel="ibm_quantum", instance="rpi-rensselaer/g
 backend = service.backends()[0]
 print(backend)
 
-circuits_save_folder = './candidate_circuits'
+circuits_save_folder = './candidate_circuits_pampa_7_32_128'
 device_name = 'ibm_rensselaer'
 num_clifford_replicas = 32
 num_shots = 2048
-compute_actual_fidelity = True
+compute_actual_fidelity = False
 num_trial_parameters = 128
 dataset = 'pampa'
 encoding_type = 'angle'
@@ -64,13 +64,12 @@ dataset_file_extension = 'npy'
 use_real_backend = True
 use_qiskit = True
 circ_prefix = 'circ'
-num_meas_qubits = 1
 num_classes = 2
 num_samples_per_class = 16
 num_param_samples = 32
 save_matrices = True
 
-"""
+
 compute_clifford_nr_for_circuits(
     circuits_save_folder, num_circs, device_name, num_qubits,
     num_clifford_replicas, num_shots, compute_actual_fidelity, num_trial_parameters,
@@ -90,7 +89,7 @@ compute_rep_cap_for_circuits(
     num_data_reps, save_matrices,
     dataset_file_extension
 )
-"""
+
 
 num_epochs = 200
 batch_size = 256
@@ -100,7 +99,7 @@ num_cdcs = 32
 num_candidates_per_circ = 250
 num_runs_per_circ = 5
 noise_importance = 0.25
-save_dir = './trained_circuit'
+save_dir = './trained_circuit_pampa_7_32_128'
 learning_rate = 0.01
 
 train_elivagar_circuits(

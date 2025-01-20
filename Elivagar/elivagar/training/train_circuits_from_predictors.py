@@ -10,25 +10,25 @@ from elivagar.metric_computation.compute_composite_scores import compute_composi
 
 def train_elivagar_circuits(circ_dir, dataset, embed_type, num_data_reps, device_name, num_epochs, batch_size, num_qubits, num_meas_qubits,
                             num_data_for_rep_cap, num_params_for_rep_cap, num_cdcs, num_candidates_per_circuit=100,
-                            num_circuits=2500, num_runs=5, noise_importance=0.5, results_dir=None, learning_rate=0.01, file_type='txt'):
+                            num_circuits=2500, num_runs=5, noise_importance=0.5, results_dir=None, learning_rate=0.01, file_type='txt', is_regression=False):
     """
     Compute the composite scores for all the circuits in a directory and train the top-ranked circuits.
     """
     loss = TQMseLoss(num_meas_qubits, num_qubits)
 
-    train_data = TorchDataset(dataset, embed_type, num_data_reps, reshape_labels=True, file_type=file_type)
-    test_data = TorchDataset(dataset, embed_type, num_data_reps, False, reshape_labels=True, file_type=file_type)
-
+    train_data = TorchDataset(dataset, embed_type, num_data_reps, reshape_labels=True, file_type=file_type, is_regression=is_regression)
+    test_data = TorchDataset(dataset, embed_type, num_data_reps, False, reshape_labels=True, file_type=file_type, is_regression=is_regression)
+    print(len(train_data), len(test_data))
     train_data_loader = torch.utils.data.DataLoader(train_data, batch_size=batch_size, sampler=torch.utils.data.RandomSampler(train_data))
     test_data_loader = torch.utils.data.DataLoader(test_data, batch_size=batch_size, sampler=torch.utils.data.SequentialSampler(test_data))
-    
+    print(len(train_data_loader), len(test_data_loader))
     composite_scores, rep_cap_scores, cnr_scores = compute_composite_scores_for_circs(circ_dir, num_circuits,
         device_name, num_data_for_rep_cap, num_params_for_rep_cap, num_cdcs, noise_importance)
-    
+    print("composite_scores", composite_scores)
     ordering = np.random.permutation(num_circuits)
-    
+    print("ordering", ordering)
     num_trained_circuits = num_circuits // num_candidates_per_circuit
-    
+    print("num_trained_circuits", num_trained_circuits)
     if results_dir is None:
         if device_name is not None:
             results_dir = os.path.join(circ_dir, f'search_{num_candidates_per_circuit}_{device_name}')

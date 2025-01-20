@@ -18,7 +18,7 @@ def main():
     parser.add_argument('--device_name', default=None, help='the device noise model the CNR scores were computed using')
     parser.add_argument('--num_runs_per_circ', default=5, help='number of training runs for each circuit')
     parser.add_argument('--encoding_type', default='angle', help='the encoding type to use for the data')
-    parser.add_argument('--num_data_reps', default=None, help='the number of times to re-encode the data')
+    parser.add_argument('--num_data_reps', type=int, default=None, help='the number of times to re-encode the data')
     parser.add_argument('--noise_importance', type=float, default=0.5, help='the relative importance of circuit CNR scores')
     parser.add_argument('--num_data_for_rep_cap', default=None, type=int, help='number of data points used to compute representational capacity')
     parser.add_argument('--num_params_for_rep_cap', default=None, type=int, help='number of parameter vectors used to compute representational capacity')
@@ -27,7 +27,7 @@ def main():
     parser.add_argument('--num_candidates_per_circ', default=100, type=int,help='number of candidate circuits to evaluate for every circuit trained')
     parser.add_argument('--save_dir', default=None, help='folder to save the generated circuits, trained models, and training results in')
     parser.add_argument('--learning_rate', type=float, default=0.01, help='learning rate')    
-
+    parser.add_argument('--dataset_file_extension', default='npy', help='file extension for the dataset files')  
     args = parser.parse_args()
     
     if args.dataset is None:
@@ -59,7 +59,7 @@ def main():
                             args.num_data_for_rep_cap, args.num_params_for_rep_cap,
                             args.num_cdcs, args.num_candidates_per_circ,
                             args.num_circs, args.num_runs_per_circ, args.noise_importance,
-                            args.save_dir, args.learning_rate)
+                            args.save_dir, args.learning_rate, args.dataset_file_extension)
     
 if __name__ == '__main__':
     main()
