@@ -25,13 +25,14 @@ def main():
     parser.add_argument('--braket_device_properties_path', type=str, default=None, help='the path to the brakte device properties pkl file')
     
     args = parser.parse_args()
-    
+    """
     if args.target_dataset is None and (args.num_embeds is None or args.num_params is None or args.num_qubits is None):
         raise ValueError('Either provide the target dataset name or the number of qubits, parameters / embeds in each circuit.')
-        
+    """
+    # target_dataset is not relevant for generating circuits    
     if args.device_name is None and args.braket_device_properties_path is None:
         raise ValueError('Device name cannot be None, please enter a valid device name.')
-    
+    """
     curr_dataset_hyperparams = dataset_circuit_hyperparams[args.target_dataset]
         
     if args.num_qubits is None:
@@ -45,7 +46,7 @@ def main():
        
     if args.num_meas_qubits is None:
         args.num_meas_qubits = curr_dataset_hyperparams['num_meas_qubits']    
-    
+    """
     if args.braket_device_properties_path is None:
         """
         try:

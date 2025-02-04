@@ -32,10 +32,11 @@ def main():
     
     if args.dataset is None:
         raise ValueError('Dataset cannot be None, please enter a valid dataset.')
-        
+    
     if args.device_name is None:
         raise ValueError('Device name cannot be None, please enter a valid device name.')
     
+    """
     curr_dataset_hyperparams = dataset_circuit_hyperparams[args.dataset]
         
     if args.num_qubits is None:
@@ -43,7 +44,7 @@ def main():
         
     if args.num_data_reps is None:
         args.num_data_reps = curr_dataset_hyperparams['num_data_reps']
-    
+    """
     if args.device_properties_file is not None:
         noise_model, index_mapping, basis_gates, coupling_map = convert_braket_properties_to_qiskit_noise_model(
             args.device_properties_file, args.symmetric
