@@ -320,6 +320,7 @@ def run_noisy_inference_for_tq_circuits_qiskit(circ_dir, circ_prefix, num_circs,
         if use_qubit_mapping:
             # Temporarily modify path just for qubit mapping
             circ_dir_base = os.path.dirname(os.path.dirname(curr_circ_dir))
+            print('Circ dir base:', circ_dir_base)
             mapping_circ_dir = os.path.join(circ_dir_base, f'circ_{i+1}')
             qubit_mapping = np.genfromtxt(os.path.join(mapping_circ_dir, qubit_mapping_file_name))
         else:

@@ -8,13 +8,13 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt', is_regression=
             pass
         elif file_type == 'npy':
             print("Loading npy files")
-            x_train = np.load('./experiment_data/{}/regression_X_train.npy'.format(name))
+            x_train = np.load('./experiment_data/{}/x_train.npy'.format(name))
             
-            x_test = np.load('./experiment_data/{}/regression_X_test.npy'.format(name))
+            x_test = np.load('./experiment_data/{}/x_test.npy'.format(name))
             
-            y_train = np.load('./experiment_data/{}/regression_Y_train.npy'.format(name))
+            y_train = np.load('./experiment_data/{}/y_train.npy'.format(name))
             
-            y_test = np.load('./experiment_data/{}/regression_Y_test.npy'.format(name))  
+            y_test = np.load('./experiment_data/{}/y_test.npy'.format(name))  
             
     else:
         if file_type == 'txt':

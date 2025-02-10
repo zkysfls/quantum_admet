@@ -7,8 +7,8 @@ from elivagar.metric_computation.compute_rep_cap import compute_reg_rep_cap_for_
 
 def main():
     reg_rep_caps = compute_reg_rep_cap_for_circuits(
-    circs_dir='./experiments/caco2/elivagar_balance_0114',
-    num_circs=250,
+    circs_dir='../../experiments/candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/caco2',
+    num_circs=2500,
     circ_prefix='circ',
     num_qubits=7,
     num_meas_qubits=1,

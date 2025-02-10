@@ -169,12 +169,12 @@ def compute_clifford_nr_for_circuits(circ_dir, num_circs, device_name,
     num_trial_params=128, dataset=None, embed_type=None, data_reps=None,
     noise_model=None, use_qiskit=False, basis_gates=None, coupling_map=None,
     use_qubit_mapping=False, save=False, index_mapping=None,
-    circ_index_offset=0, dataset_file_extension='txt', use_real_backend=False):
+    circ_index_offset=0, dataset_file_extension='txt', use_real_backend=False, is_regression=False):
     """
     Compute the Clifford Noise Robustness for a group of circuits stored in the same directory.
     """
     if dataset is not None:
-        x_train, _, _, __ = load_dataset(dataset, embed_type, data_reps, dataset_file_extension)
+        x_train, _, _, __ = load_dataset(dataset, embed_type, data_reps, dataset_file_extension, is_regression)
     else:
         x_train = None
         

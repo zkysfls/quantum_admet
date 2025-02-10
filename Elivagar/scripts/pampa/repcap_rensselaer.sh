@@ -1,6 +1,7 @@
 #!/bin/bash
 
-python3 compute_rep_cap.py --dataset pampa \
+python3 compute_rep_cap.py \
+--dataset caco2 \
 --num_qubits 7 \
 --num_meas_qubits 1 \
 --num_samples_per_class 16 \

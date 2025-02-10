@@ -50,7 +50,7 @@ def main():
         
     if args.device_name is None:
         raise ValueError('Device name cannot be None, please enter a valid device name.')
-    
+    """
     curr_dataset_hyperparams = dataset_circuit_hyperparams[args.dataset]
         
     if args.num_qubits is None:
@@ -58,7 +58,7 @@ def main():
         
     if args.num_data_reps is None:
         args.num_data_reps = curr_dataset_hyperparams['num_data_reps']
-        
+    """    
     if args.human_design:
         args.num_circs = 1
         
@@ -74,7 +74,7 @@ def main():
         noise_model, index_map, basis_gates, coupling_map = convert_braket_properties_to_qiskit_noise_model(
             args.device_properties_file, args.device_name == 'rigetti_aspen_m_3'
         )
-        
+       
     run_noisy_inference_for_tq_circuits_qiskit(
         args.circs_dir, args.circ_prefix, args.num_circs, args.num_runs_per_circ,
         args.num_qubits, meas_qubits, args.device_name, noise_model, basis_gates,

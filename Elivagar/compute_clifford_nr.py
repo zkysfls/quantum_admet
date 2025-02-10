@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--device_properties_file', type=str, default=None, help='the path to the pickled device properties file')
     parser.add_argument('--dataset_file_extension', default='txt', type=str, help='extension for the dataset files')
     parser.add_argument('--symmetric', action='store_true', help='whether the device edges are symmetric or not.')
+    parser.add_argument('--is_regression', default=False, help='whether the task is regression or not')
     
     args = parser.parse_args()
     
@@ -58,7 +59,7 @@ def main():
         args.num_cdcs, args.num_shots, args.compute_actual_fidelity, args.num_trial_params,
         args.dataset, args.encoding_type, args.num_data_reps,
         noise_model, True, None, None, args.use_qubit_mapping, args.save_cnr_scores,  
-        index_mapping, args.circ_index_offset, args.dataset_file_extension
+        index_mapping, args.circ_index_offset, args.dataset_file_extension, is_regression=args.is_regression
     )
     
 if __name__ == '__main__':

@@ -58,7 +58,12 @@ def train_elivagar_circuits(circ_dir, dataset, embed_type, num_data_reps, device
         circ_gates, gate_params, inputs_bounds, weights_bounds = get_circ_params(os.path.join(circ_dir, f'circ_{curr_best_circuit_ind + 1}'))
         
         np.savetxt(curr_circ_dir + '/gates.txt', circ_gates, fmt="%s")
-        np.savetxt(curr_circ_dir + '/gate_params.txt', gate_params, fmt="%s")
+        # np.savetxt(curr_circ_dir + '/gate_params.txt', gate_params, fmt="%s")
+        with open(os.path.join(curr_circ_dir, 'gate_params.txt'), 'w') as f:
+            for params in gate_params:
+                # Convert list to string with brackets and proper spacing
+                line = str(params)
+                f.write(line + '\n')
         np.savetxt(curr_circ_dir + '/inputs_bounds.txt', inputs_bounds)
         np.savetxt(curr_circ_dir + '/weights_bounds.txt', weights_bounds)
         

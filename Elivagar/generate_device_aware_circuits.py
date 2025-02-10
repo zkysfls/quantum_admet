@@ -86,7 +86,14 @@ def main():
         )
         
         np.savetxt(os.path.join(curr_circ_dir, 'gates.txt'), circ_gates, fmt="%s")
-        np.savetxt(os.path.join(curr_circ_dir, 'gate_params.txt'), gate_params, fmt="%s")
+        # np.savetxt(os.path.join(curr_circ_dir, 'gate_params.txt'), gate_params, fmt="%s")
+        
+        with open(os.path.join(curr_circ_dir, 'gate_params.txt'), 'w') as f:
+            for params in gate_params:
+                # Convert list to string with brackets and proper spacing
+                line = str(params)
+                f.write(line + '\n')
+        
         np.savetxt(os.path.join(curr_circ_dir, 'inputs_bounds.txt'), inputs_bounds)
         np.savetxt(os.path.join(curr_circ_dir, 'weights_bounds.txt'), weights_bounds)
         np.savetxt(os.path.join(curr_circ_dir, 'qubit_mapping.txt'), selected_mapping)
