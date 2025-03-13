@@ -1,8 +1,8 @@
 #!/bin/bash
 
 python3 train_elivagar_circuits.py \
---dataset caco2 \
---circs_dir '../../experiments/candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/caco2' \
+--dataset ames \
+--circs_dir '/home/zhengk5/experiments/candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/AMES' \
 --device_name ibm_rensselaer \
 --encoding_type angle \
 --num_qubits 7 \

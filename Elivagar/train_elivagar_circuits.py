@@ -41,7 +41,7 @@ def main():
 
     if args.num_cdcs is None:
         raise ValueError('Please enter the number of clifford replicas used to compute CNR scores.')
-        
+    """    
     curr_dataset_hyperparams = dataset_circuit_hyperparams[args.dataset]
         
     if args.num_qubits is None:
@@ -52,7 +52,7 @@ def main():
         
     if args.num_meas_qubits is None:
         args.num_meas_qubits = curr_dataset_hyperparams['num_meas_qubits']   
-    
+    """
     train_elivagar_circuits(args.circs_dir, args.dataset, args.encoding_type, 
                             args.num_data_reps, args.device_name, args.num_epochs, args.batch_size,
                             args.num_qubits, args.num_meas_qubits,

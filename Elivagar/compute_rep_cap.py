@@ -29,7 +29,7 @@ def main():
     
     if args.dataset is None:
         raise ValueError('Dataset cannot be None, please enter a valid dataset.')
-    
+    """
     curr_dataset_hyperparams = dataset_circuit_hyperparams[args.dataset]
         
     if args.num_qubits is None:
@@ -42,7 +42,8 @@ def main():
         args.num_meas_qubits = curr_dataset_hyperparams['num_meas_qubits']   
 
     num_classes = curr_dataset_hyperparams['num_classes']
-    
+    """
+    num_classes = 2
     compute_rep_cap_for_circuits(args.circs_dir, args.num_circs, args.circ_prefix, args.num_qubits, 
                                  args.num_meas_qubits, args.dataset, num_classes,
                                  args.num_samples_per_class,

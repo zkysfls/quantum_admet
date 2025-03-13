@@ -72,7 +72,9 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt', is_regression=
     elif name == 'caco2':
         x_train = x_train[:, :128]
         x_test = x_test[:, :128]
-        
+    elif name == 'ames':
+        x_train = x_train[:, :128]
+        x_test = x_test[:, :128]
     else:
         print('Dataset not supported!')
         return
