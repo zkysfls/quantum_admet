@@ -11,6 +11,6 @@ python3 compute_clifford_nr.py \
     --save_cnr_scores \
     --encoding_type angle \
     --num_data_reps 1 \
-    --circs_dir /home/zhengk5/experiments/candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/AMES \
+    --circs_dir ../../candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/AMES \
     --dataset_file_extension npy \
     --is_regression False

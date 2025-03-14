@@ -1,9 +1,16 @@
 import qiskit
 import pennylane as qml
 import pickle as pkl
-import qiskit.providers.aer.noise as noise
+import os
+# import qiskit.providers.aer.noise as noise
+from qiskit_aer.noise import (
+    NoiseModel,
+    ReadoutError,
+    depolarizing_error
+)
 
-from qiskit import IBMQ
+# from qiskit import IBMQ
+from qiskit_ibm_runtime import QiskitRuntimeService
 import qiskit.circuit.library as gate_lib
 
 from elivagar.circuits.device_aware import (
@@ -12,7 +19,8 @@ from elivagar.circuits.device_aware import (
 )
 
 
-def convert_braket_properties_to_qiskit_noise_model(device_properties_path, symmetric=False):
+def convert_braket_properties_to_qiskit_noise_model(device_properties_path, symmetric=False,
+                                                    device_properties=None):
     """
     Use a braket device properties file to get information for a Qiskit backend noise model.
     """
@@ -38,9 +46,13 @@ def convert_braket_properties_to_qiskit_noise_model(device_properties_path, symm
     if device_properties_path is None:
         return None, None
     
-    noise_model = noise.NoiseModel()
+    # noise_model = noise.NoiseModel()
+    noise_model = NoiseModel()
     
-    dev_properties = pkl.load(open(device_properties_path, 'rb'))
+    if device_properties is None:
+        dev_properties = pkl.load(open(device_properties_path, 'rb'))
+    else:
+        dev_properties = device_properties
     
     (
         num_device_qubits, connectivity, t1_times,
@@ -70,7 +82,8 @@ def convert_braket_properties_to_qiskit_noise_model(device_properties_path, symm
                 
             for errored_gate in gate_list:
                 noise_model.add_quantum_error(
-                    noise.errors.depolarizing_error(
+
+                    depolarizing_error(  # Changed from noise.errors.depolarizing_error
                         1 - one_qubit_succ_probs[qubit][gate],
                         1
                     ),
@@ -81,7 +94,7 @@ def convert_braket_properties_to_qiskit_noise_model(device_properties_path, symm
     # readout errors
     for qubit in qubit_indices:
         noise_model.add_readout_error(
-            noise.errors.ReadoutError(
+            ReadoutError(
                 [
                     [readout_probs[qubit], 1 - readout_probs[qubit]],
                     [1 - readout_probs[qubit], readout_probs[qubit]]
@@ -101,7 +114,7 @@ def convert_braket_properties_to_qiskit_noise_model(device_properties_path, symm
                     
                 for errored_gate in gate_list:
                     noise_model.add_quantum_error(
-                        noise.errors.depolarizing_error(
+                        depolarizing_error(
                             1 - two_qubit_gate_succ_probs[qubit][gate][adj_qubit],
                             2
                         ),
@@ -123,13 +136,16 @@ def noisy_dev_from_backend(backend_name, num_qubits):
     Create a pennylane device that uses a noise model based on the backend with the name passed in.
     """
     try:
-        provider = IBMQ.enable_account(
-            'f9be8ebe6cc0b5c9970ca5ae86acad18c1dfb3844ed12b381a458536fcbf46499d62dbb33da9a07627774441860c64ac44e76a6f27dc6f09bba7e0f2ce68e9ff')
+        # Replace IBMQ with QiskitRuntimeService
+        service = QiskitRuntimeService(
+            channel="ibm_quantum",
+            token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
+            )
     except:
-        provider = IBMQ.load_account()
+        service = QiskitRuntimeService()
     
-    backend = provider.get_backend(backend_name)
-    noise_model = noise.NoiseModel.from_backend(backend)
+    backend = service.backend(backend_name)
+    noise_model = NoiseModel.from_backend(backend)
     
     dev = qml.device('qiskit.aer', wires=num_qubits, noise_model=noise_model)
     
@@ -141,28 +157,36 @@ def get_real_backend_dev(backend_name, num_qubits):
     Get the real IBMQ backend with the backend name passed in.
     """
     try:
-        provider = IBMQ.enable_account(
-            'f9be8ebe6cc0b5c9970ca5ae86acad18c1dfb3844ed12b381a458536fcbf46499d62dbb33da9a07627774441860c64ac44e76a6f27dc6f09bba7e0f2ce68e9ff')
+        # Replace IBMQ with QiskitRuntimeService
+        service = QiskitRuntimeService(
+            channel="ibm_quantum",
+            token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
+            )
     except:
-        provider = IBMQ.load_account()
+        service = QiskitRuntimeService()
         
-    dev = qml.device('qiskit.ibmq', wires=num_qubits, backend=backend_name, provider=provider)
+    dev = qml.device('qiskit.ibmq', wires=num_qubits, backend=backend_name, provider=service)
     
     return dev
 
 
 def get_noise_model(device_name):
     try:
-        provider = IBMQ.enable_account(
-            'f9be8ebe6cc0b5c9970ca5ae86acad18c1dfb3844ed12b381a458536fcbf46499d62dbb33da9a07627774441860c64ac44e76a6f27dc6f09bba7e0f2ce68e9ff')
+        # Replace IBMQ with QiskitRuntimeService
+        service = QiskitRuntimeService(
+            channel="ibm_quantum",
+            instance="ibm-q/open/main",
+            token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
+            )
     except:
-        provider = IBMQ.load_account()
+        service = QiskitRuntimeService()
         
-    backend = provider.get_backend(device_name)
-    noise_model = noise.NoiseModel.from_backend(backend)
+    
+    backend = service.backend(device_name)
+    noise_model = NoiseModel.from_backend(backend)
     config = backend.configuration().to_dict()
     
-    device_properties_filepath = f'./device_properties/ibm'
+    device_properties_folder = f'./device_properties/ibm'
     
     if not os.path.exists(device_properties_folder):
         os.makedirs(device_properties_folder)

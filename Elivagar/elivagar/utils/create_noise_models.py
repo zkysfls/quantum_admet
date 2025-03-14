@@ -139,7 +139,7 @@ def noisy_dev_from_backend(backend_name, num_qubits):
         # Replace IBMQ with QiskitRuntimeService
         service = QiskitRuntimeService(
             channel="ibm_quantum",
-            token='f9be8ebe6cc0b5c9970ca5ae86acad18c1dfb3844ed12b381a458536fcbf46499d62dbb33da9a07627774441860c64ac44e76a6f27dc6f09bba7e0f2ce68e9ff'
+            token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
             )
     except:
         service = QiskitRuntimeService()
@@ -160,7 +160,7 @@ def get_real_backend_dev(backend_name, num_qubits):
         # Replace IBMQ with QiskitRuntimeService
         service = QiskitRuntimeService(
             channel="ibm_quantum",
-            token='f9be8ebe6cc0b5c9970ca5ae86acad18c1dfb3844ed12b381a458536fcbf46499d62dbb33da9a07627774441860c64ac44e76a6f27dc6f09bba7e0f2ce68e9ff'
+            token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
             )
     except:
         service = QiskitRuntimeService()
@@ -175,6 +175,7 @@ def get_noise_model(device_name):
         # Replace IBMQ with QiskitRuntimeService
         service = QiskitRuntimeService(
             channel="ibm_quantum",
+            instance="ibm-q/open/main",
             token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
             )
     except:
