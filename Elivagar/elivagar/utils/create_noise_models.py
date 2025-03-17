@@ -175,7 +175,6 @@ def get_noise_model(device_name):
         # Replace IBMQ with QiskitRuntimeService
         service = QiskitRuntimeService(
             channel="ibm_quantum",
-            instance="ibm-q/open/main",
             token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
             )
     except:

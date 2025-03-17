@@ -311,7 +311,7 @@ def compute_regression_rep_cap(circ_dir, num_qubits, num_meas_qubits, data, y_va
     rep_cap = 1 - np.mean(diff_sim_mat**2)
 
     np.savetxt(os.path.join(curr_rep_cap_dir, 'score.txt'), [rep_cap])
-    
+    print('Rep Cap:', rep_cap)
     
     return rep_cap
 
