@@ -13,6 +13,9 @@ class TQCeLoss(torch.nn.Module):
         for i in range(num_useful_qubits):
             self.filter_matrix[i, i] = 1
             
+        if device is None:
+            device = torch.device("cpu")
+            
         self.filter_matrix = torch.from_numpy(self.filter_matrix).to(torch.float32).to(device)
             
     def forward(self, preds, labels):
@@ -29,7 +32,7 @@ class TQMseLoss(torch.nn.Module):
         self.filter_matrix = np.zeros((num_meas_qubits, num_useful_qubits))
         
         if device is None:
-            device = torch.device('cpu')
+            device = torch.device("cpu")
         
         for i in range(num_useful_qubits):
             self.filter_matrix[i, i] = 1
@@ -71,8 +74,8 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
                    epochs, print_freq=1, loss_window=50, acc_fn=None,
                    use_test=True, return_train_losses=False, quantize=False,
                    noise_strength=0.1, device=torch.device('cpu')):
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    
+    device = torch.device("cpu")
+    print(device)
     if acc_fn == None:
         if isinstance(loss, TQCeLoss):
             acc_fn= compute_tq_model_acc_ce

@@ -2,17 +2,32 @@ import numpy as np
 import torch
 
 
-def load_dataset(name, embedding_type, num_reps, file_type='txt'):
-    if file_type == 'txt':
-        x_train = np.genfromtxt('./experiment_data/{}/x_train.txt'.format(name))
-        x_test = np.genfromtxt('./experiment_data/{}/x_test.txt'.format(name))
-        y_train = np.genfromtxt('./experiment_data/{}/y_train.txt'.format(name))
-        y_test = np.genfromtxt('./experiment_data/{}/y_test.txt'.format(name))
-    elif file_type == 'npy':
-        x_train = np.load('./experiment_data/{}/x_train.npy'.format(name))
-        x_test = np.load('./experiment_data/{}/x_test.npy'.format(name))
-        y_train = np.load('./experiment_data/{}/y_train.npy'.format(name))
-        y_test = np.load('./experiment_data/{}/y_test.npy'.format(name))        
+def load_dataset(name, embedding_type, num_reps, file_type='txt', is_regression=False):
+    if is_regression:
+        if file_type == 'txt':
+            pass
+        elif file_type == 'npy':
+            print("Loading npy files")
+            x_train = np.load('./experiment_data/{}/x_train.npy'.format(name))
+            
+            x_test = np.load('./experiment_data/{}/x_test.npy'.format(name))
+            
+            y_train = np.load('./experiment_data/{}/y_train.npy'.format(name))
+            
+            y_test = np.load('./experiment_data/{}/y_test.npy'.format(name))  
+            
+    else:
+        if file_type == 'txt':
+            x_train = np.genfromtxt('./experiment_data/{}/x_train.txt'.format(name))
+            x_test = np.genfromtxt('./experiment_data/{}/x_test.txt'.format(name))
+            y_train = np.genfromtxt('./experiment_data/{}/y_train.txt'.format(name))
+            y_test = np.genfromtxt('./experiment_data/{}/y_test.txt'.format(name))
+        elif file_type == 'npy':
+            print("Loading npy files")
+            x_train = np.load('./experiment_data/{}/x_train.npy'.format(name))
+            x_test = np.load('./experiment_data/{}/x_test.npy'.format(name))
+            y_train = np.load('./experiment_data/{}/y_train.npy'.format(name))
+            y_test = np.load('./experiment_data/{}/y_test.npy'.format(name))      
         
     if name == 'moons':
         x_train = x_train[:, :2]
@@ -50,6 +65,9 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt'):
         x_test = x_test.reshape(x_test.shape[0], -1)
         y_train = 1 - 2 * y_train
         y_test = 1 - 2 * y_test
+    elif name in ['pampa', 'bbb_martins', 'ames', 'caco2', 'bioavailability_ma', 'clearance_hepatocyte_az', 'clearance_microsome_az']:
+        x_train = x_train[:, :128]
+        x_test = x_test[:, :128]
     else:
         print('Dataset not supported!')
         return
@@ -239,6 +257,7 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt'):
             print('Dataset not supported!')
             return
             
+    
     x_train = np.mod(np.concatenate([x_train for i in range(num_reps)], 1), 2 * np.pi)
     x_test = np.mod(np.concatenate([x_test for i in range(num_reps)], 1), 2 * np.pi)   
     
@@ -246,8 +265,8 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt'):
 
 
 class TorchDataset(torch.utils.data.Dataset):
-    def __init__(self, dataset_name, embed_type, reps, train=True, reshape_labels=False, file_type='txt'):
-        x_train, y_train, x_test, y_test = load_dataset(dataset_name, embed_type, reps, file_type)
+    def __init__(self, dataset_name, embed_type, reps, train=True, reshape_labels=False, file_type='txt', is_regression=False):
+        x_train, y_train, x_test, y_test = load_dataset(dataset_name, embed_type, reps, file_type, is_regression)
         
         if reshape_labels and len(y_train.shape) == 1:
             y_train = y_train.reshape(len(y_train), 1)

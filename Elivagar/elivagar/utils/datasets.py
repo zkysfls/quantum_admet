@@ -65,7 +65,7 @@ def load_dataset(name, embedding_type, num_reps, file_type='txt', is_regression=
         x_test = x_test.reshape(x_test.shape[0], -1)
         y_train = 1 - 2 * y_train
         y_test = 1 - 2 * y_test
-    elif name in ['pampa', 'bbb_martins', 'ames', 'caco2', 'bioavailability_ma', 'clearance_hepatocyte_az']:
+    elif name in ['pampa', 'bbb_martins', 'ames', 'caco2', 'bioavailability_ma', 'clearance_hepatocyte_az', 'clearance_microsome_az']:
         x_train = x_train[:, :128]
         x_test = x_test[:, :128]
     else:

@@ -18,7 +18,7 @@ def train_tq_circ_and_save_results(circ_dir, train_data_loader, test_data_loader
     Train the TQ circuit in the directory passed in, and save the trained loss and accuracy values, as well as the trained model(s).
     """
     if device is None:
-        device = torch.device('cpu')
+        device = torch.device("cpu")
     
     circ_gates, gate_params, inputs_bounds, weights_bounds = get_circ_params(circ_dir)
     
