@@ -35,8 +35,17 @@ class TQMseLoss(torch.nn.Module):
             self.filter_matrix[i, i] = 1
             
         self.filter_matrix = torch.from_numpy(self.filter_matrix).to(torch.float32).to(device)
+        self.device = device
             
     def forward(self, preds, labels):
+        # Make sure filter_matrix is on the same device as preds
+        if self.filter_matrix.device != preds.device:
+            self.filter_matrix = self.filter_matrix.to(preds.device)
+        
+        # Make sure labels is on the same device as preds
+        if labels.device != preds.device:
+            labels = labels.to(preds.device)
+            
         useful_preds = torch.matmul(preds, self.filter_matrix)
         
         loss = torch.mean(torch.sum(torch.pow(torch.sub(useful_preds, labels), 2), 1))
@@ -45,10 +54,16 @@ class TQMseLoss(torch.nn.Module):
 
 
 def compute_tq_model_acc(preds, labels, num_meas_qubits):
+    # Make sure labels is on the same device as preds
+    if labels.device != preds.device:
+        labels = labels.to(preds.device)
     return torch.sum(torch.eq(torch.sum(torch.gt(torch.multiply(preds[:, :num_meas_qubits], labels), 0), 1), num_meas_qubits).to(torch.float))
 
 
 def compute_tq_model_acc_ce(preds, labels, num_meas_qubits):
+    # Make sure labels is on the same device as preds
+    if labels.device != preds.device:
+        labels = labels.to(preds.device)
     return torch.sum(torch.eq(torch.argmax(preds[:, :num_meas_qubits], dim=1, keepdim=True), labels))
  
 
@@ -56,7 +71,7 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
                    epochs, print_freq=1, loss_window=50, acc_fn=None,
                    use_test=True, return_train_losses=False, quantize=False,
                    noise_strength=0.1, device=torch.device('cpu')):
-    device = torch.device('cpu')
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     
     if acc_fn == None:
         if isinstance(loss, TQCeLoss):
