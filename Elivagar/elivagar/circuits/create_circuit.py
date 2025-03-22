@@ -564,11 +564,7 @@ class TQCirc(tq.QuantumModule):
         self.inject_noise = inject_noise
         
     def forward(self, x):
-        if torch.isnan(x).any() or torch.isinf(x).any():
-            raise ValueError("Input contains NaN or Inf values")
             
-        if x.device != self.device.device:
-            x = x.to(self.device.device)
             
         emb_ind = 0
         ent_ind = 0

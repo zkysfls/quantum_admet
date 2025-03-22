@@ -7,12 +7,12 @@ from elivagar.metric_computation.compute_rep_cap import compute_reg_rep_cap_for_
 
 def main():
     reg_rep_caps = compute_reg_rep_cap_for_circuits(
-    circs_dir='../../candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/Clearance_Microsome_AZ',
+    circs_dir='../../candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/VDss_Lombardo',
     num_circs=2500,
     circ_prefix='circ',
     num_qubits=7,
     num_meas_qubits=1,
-    dataset_name='clearance_microsome_az',
+    dataset_name='vdss_lombardo',
     num_samples=32,
     num_param_samples=32,
     encoding_type='angle',
