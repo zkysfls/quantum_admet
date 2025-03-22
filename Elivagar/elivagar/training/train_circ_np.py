@@ -1,5 +1,8 @@
 import numpy as np
 import torch
+import json
+import time
+import os
 
 from quantumnat.quantize import PACTActivationQuantizer
 
@@ -73,7 +76,33 @@ def compute_tq_model_acc_ce(preds, labels, num_meas_qubits):
 def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loader,
                    epochs, print_freq=1, loss_window=50, acc_fn=None,
                    use_test=True, return_train_losses=False, quantize=False,
-                   noise_strength=0.1, device=torch.device('cpu')):
+                   noise_strength=0.1, device=torch.device('cpu'), resume=False,
+                   checkpoint_path=None, checkpoint_freq=5, time_limit=None):
+    """
+    Train a quantum model with checkpoint support using PyTorch's native checkpoint mechanism.
+    
+    Args:
+        model: The quantum model to train
+        num_meas_qubits: Number of measurement qubits
+        opt: Optimizer
+        loss: Loss function
+        data_loader: Training data loader
+        test_data_loader: Testing data loader
+        epochs: Number of epochs to train
+        print_freq: Print frequency
+        loss_window: Window size for loss calculation
+        acc_fn: Accuracy function
+        use_test: Whether to use test data
+        return_train_losses: Whether to return training losses
+        quantize: Whether to quantize
+        noise_strength: Noise strength
+        device: Device to use for training
+        resume: Whether to resume from a checkpoint
+        checkpoint_path: Path to checkpoint file (.pt)
+        checkpoint_freq: Frequency of checkpointing (in epochs)
+        time_limit: Time limit in seconds (None means no limit)
+    """
+    start_time = time.time()
     device = torch.device("cpu")
     print(device)
     if acc_fn == None:
@@ -93,7 +122,36 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
     losses = []
     valid_losses = []
     
-    for epoch in range(epochs):
+    # Initialize or load checkpoint state
+    start_epoch = 0
+    
+    if resume and checkpoint_path and os.path.exists(checkpoint_path):
+        print(f"Loading checkpoint from {checkpoint_path}")
+        checkpoint = torch.load(checkpoint_path)
+        
+        if not checkpoint.get('completed', False):
+            start_epoch = checkpoint.get('epoch', 0)
+            model.load_state_dict(checkpoint['model_state_dict'])
+            opt.load_state_dict(checkpoint['optimizer_state_dict'])
+            losses = checkpoint.get('losses', [])
+            print(f"Resuming from epoch {start_epoch} of {epochs}")
+    
+    for epoch in range(start_epoch, epochs):
+        # Check if time limit is reached
+        if time_limit is not None and (time.time() - start_time) > time_limit:
+            print(f"Time limit of {time_limit} seconds reached. Stopping and saving checkpoint.")
+            
+            # Save checkpoint before exiting
+            if checkpoint_path:
+                torch.save({
+                    'epoch': epoch,
+                    'model_state_dict': model.state_dict(),
+                    'optimizer_state_dict': opt.state_dict(),
+                    'losses': losses,
+                    'completed': False
+                }, checkpoint_path)
+            break
+        
         quantizer.register_hook()
         
         for step, (x, y) in enumerate(data_loader):
@@ -114,8 +172,17 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
             if not (step % print_freq):
                 batch_acc = acc_fn(out, y, num_meas_qubits) / y.shape[0]
                 print(f'Epoch {epoch + 1} | Step {step + 1} | Loss: {(losses[-1]):7.5} | Acc: {batch_acc:7.5}')
-#             else:
-#                 print(acc_fn(out, y, num_meas_qubits) / y.shape[0])
+        
+        # Save checkpoint at checkpoint_freq intervals
+        if checkpoint_path and (epoch + 1) % checkpoint_freq == 0:
+            torch.save({
+                'epoch': epoch + 1,
+                'model_state_dict': model.state_dict(),
+                'optimizer_state_dict': opt.state_dict(),
+                'losses': losses,
+                'completed': False
+            }, checkpoint_path)
+            print(f"Checkpoint saved at epoch {epoch + 1}")
                 
         quantizer.remove_hook()
 
@@ -148,5 +215,17 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
         
     if return_train_losses:
         ret_val.append(losses)
+    
+    # Mark training as completed if we finished all epochs
+    if checkpoint_path and epoch == epochs - 1:
+        torch.save({
+            'epoch': epochs,
+            'model_state_dict': model.state_dict(),
+            'optimizer_state_dict': opt.state_dict(),
+            'losses': losses,
+            'val_loss': ret_val[0] if ret_val else None,
+            'accuracy': ret_val[1] if len(ret_val) > 1 else None,
+            'completed': True
+        }, checkpoint_path)
         
     return ret_val
