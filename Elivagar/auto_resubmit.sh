@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e  # Exit on error
 
 # Directory containing results and checkpoints
 RESULTS_DIR="../../candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_0204/Clearance_Microsome_AZ/search_10_ibm_rensselaer"
@@ -9,68 +10,51 @@ JOB_SCRIPT="train_job.sh"
 # Maximum number of resubmissions (as a safety measure)
 MAX_RESUBMISSIONS=50
 
-# Function to check current trial progress
-check_progress() {
-    # Check if checkpoint exists
-    CHECKPOINT_FILE="${RESULTS_DIR}/elivagar_checkpoint.pt"
-    
-    if [ ! -f "$CHECKPOINT_FILE" ]; then
-        echo "No checkpoint found. Starting from the beginning."
-        return 0
-    fi
-    
-    # Use Python to read the PyTorch checkpoint and extract current trial
-    CURRENT_TRIAL=$(python3 -c "
-import torch
-import sys
-try:
-    checkpoint = torch.load('$CHECKPOINT_FILE')
-    current_trial = checkpoint['current_trial']
-    total_trials = checkpoint['total_trials']
-    print(current_trial)
-except Exception as e:
-    print('0')
-    sys.stderr.write(f'Error reading checkpoint: {e}')
-")
-    
-    echo "Current progress: $CURRENT_TRIAL / $TOTAL_TRIALS trials completed"
-    
-    # Check if training is complete
-    if [ "$CURRENT_TRIAL" -ge "$TOTAL_TRIALS" ]; then
-        return 1  # Training complete
-    else
-        return 0  # Not complete, continue
-    fi
-}
-
 # Main resubmission loop
 resubmit_count=0
 
+echo "Starting auto-resubmission script at $(date)"
+
 while [ $resubmit_count -lt $MAX_RESUBMISSIONS ]; do
-    # Check if we're done
-    check_progress
-    training_status=$?
+    # Submit the job and get the job ID
+    echo "Submitting job using $JOB_SCRIPT"
+    submit_output=$(sbatch "$JOB_SCRIPT")
+    echo "Submission output: $submit_output"
     
-    if [ $training_status -eq 1 ]; then
-        echo "Training complete! All $TOTAL_TRIALS trials finished."
-        exit 0
+    job_id=$(echo "$submit_output" | awk '{print $4}')
+    if [[ ! "$job_id" =~ ^[0-9]+$ ]]; then
+        echo "ERROR: Failed to get valid job ID. Got: '$job_id'"
+        echo "Full submission output: $submit_output"
+        exit 1
     fi
     
-    # Submit the job and get the job ID
-    job_id=$(sbatch "$JOB_SCRIPT" | awk '{print $4}')
-    echo "Submitted job with ID: $job_id"
+    echo "Submitted job with ID: $job_id at $(date)"
     
     # Wait for the job to finish
-    echo "Waiting for job to complete..."
-    squeue -j "$job_id" -h
-    while [ $? -eq 0 ]; do
+    echo "Waiting for job $job_id to complete..."
+    
+    # Initial check
+    job_status=$(squeue -j "$job_id" -h -o %T 2>/dev/null || echo "COMPLETED")
+    
+    while [[ -n "$job_status" && "$job_status" != "COMPLETED" ]]; do
+        echo "Job $job_id status: $job_status ($(date))"
         sleep 60  # Check every minute
-        squeue -j "$job_id" -h >/dev/null
+        job_status=$(squeue -j "$job_id" -h -o %T 2>/dev/null || echo "COMPLETED")
     done
     
-    echo "Job $job_id completed. Checking progress..."
+    # Add a small delay to ensure SLURM database is updated
+    sleep 10
+    
+    echo "Job $job_id completed at $(date)"
     resubmit_count=$((resubmit_count + 1))
     echo "Resubmission count: $resubmit_count of $MAX_RESUBMISSIONS"
+    
+    # Optional: Check if training is actually complete before resubmitting
+    if [ -f "$RESULTS_DIR/elivagar_checkpoint.pt" ]; then
+        echo "Found checkpoint file. Training may still be in progress."
+    else
+        echo "Warning: No checkpoint file found at $RESULTS_DIR/elivagar_checkpoint.pt"
+    fi
 done
 
 echo "Maximum number of resubmissions reached. Please check the training status manually."
