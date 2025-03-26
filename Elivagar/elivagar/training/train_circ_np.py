@@ -125,16 +125,59 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
     # Initialize or load checkpoint state
     start_epoch = 0
     
-    if resume and checkpoint_path and os.path.exists(checkpoint_path):
+    if resume and checkpoint_path:
         print(f"Loading checkpoint from {checkpoint_path}")
-        checkpoint = torch.load(checkpoint_path)
-        
-        if not checkpoint.get('completed', False):
-            start_epoch = checkpoint.get('epoch', 0)
-            model.load_state_dict(checkpoint['model_state_dict'])
-            opt.load_state_dict(checkpoint['optimizer_state_dict'])
-            losses = checkpoint.get('losses', [])
-            print(f"Resuming from epoch {start_epoch} of {epochs}")
+        try:
+            if os.path.exists(checkpoint_path) and os.path.getsize(checkpoint_path) > 0:
+                checkpoint = torch.load(checkpoint_path)
+                
+                if not checkpoint.get('completed', False):
+                    start_epoch = checkpoint.get('epoch', 0)
+                    # model.load_state_dict(checkpoint['model_state_dict'])
+                    # Remove device.states from checkpoint to avoid batch size mismatch
+                    if 'device.states' in checkpoint['model_state_dict']:
+                        print(f"Removing device.states with shape {checkpoint['model_state_dict']['device.states'].shape} from checkpoint to avoid size mismatch")
+                        checkpoint['model_state_dict'].pop('device.states')
+                    model.load_state_dict(checkpoint['model_state_dict'], strict=False)
+                    opt.load_state_dict(checkpoint['optimizer_state_dict'])
+                    losses = checkpoint.get('losses', [])
+                    print(f"Resuming from epoch {start_epoch} of {epochs}")
+            else:
+                print(f"Checkpoint file {checkpoint_path} doesn't exist or is empty.")
+                # Try loading backup file
+                backup_path = f"{checkpoint_path}.bak"
+                if os.path.exists(backup_path) and os.path.getsize(backup_path) > 0:
+                    print(f"Attempting to load backup checkpoint from {backup_path}")
+                    checkpoint = torch.load(backup_path)
+                    
+                    if not checkpoint.get('completed', False):
+                        start_epoch = checkpoint.get('epoch', 0)
+                        model.load_state_dict(checkpoint['model_state_dict'])
+                        opt.load_state_dict(checkpoint['optimizer_state_dict'])
+                        losses = checkpoint.get('losses', [])
+                        print(f"Resuming from backup at epoch {start_epoch} of {epochs}")
+                else:
+                    print("No valid backup found. Starting from scratch.")
+        except (EOFError, RuntimeError) as e:
+            print(f"Error loading checkpoint: {e}")
+            # Try loading backup file
+            backup_path = f"{checkpoint_path}.bak"
+            try:
+                if os.path.exists(backup_path) and os.path.getsize(backup_path) > 0:
+                    print(f"Attempting to load backup checkpoint from {backup_path}")
+                    checkpoint = torch.load(backup_path)
+                    
+                    if not checkpoint.get('completed', False):
+                        start_epoch = checkpoint.get('epoch', 0)
+                        model.load_state_dict(checkpoint['model_state_dict'])
+                        opt.load_state_dict(checkpoint['optimizer_state_dict'])
+                        losses = checkpoint.get('losses', [])
+                        print(f"Resuming from backup at epoch {start_epoch} of {epochs}")
+                else:
+                    print("No valid backup found. Starting from scratch.")
+            except (EOFError, RuntimeError) as e:
+                print(f"Error loading backup checkpoint: {e}")
+                print("Starting training from scratch.")
     
     for epoch in range(start_epoch, epochs):
         # Check if time limit is reached
@@ -143,13 +186,31 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
             
             # Save checkpoint before exiting
             if checkpoint_path:
-                torch.save({
-                    'epoch': epoch,
-                    'model_state_dict': model.state_dict(),
-                    'optimizer_state_dict': opt.state_dict(),
-                    'losses': losses,
-                    'completed': False
-                }, checkpoint_path)
+                # Save to temporary file first, then rename (atomic operation)
+                temp_checkpoint_path = f"{checkpoint_path}.tmp"
+                try:
+                    torch.save({
+                        'epoch': epoch,
+                        'model_state_dict': model.state_dict(),
+                        'optimizer_state_dict': opt.state_dict(),
+                        'losses': losses,
+                        'completed': False
+                    }, temp_checkpoint_path)
+                    
+                    # Create backup of previous checkpoint if it exists
+                    if os.path.exists(checkpoint_path):
+                        backup_path = f"{checkpoint_path}.bak"
+                        if os.path.exists(backup_path):
+                            os.remove(backup_path)
+                        os.rename(checkpoint_path, backup_path)
+                    
+                    # Atomic rename operation
+                    os.rename(temp_checkpoint_path, checkpoint_path)
+                    print(f"Time limit checkpoint saved")
+                except Exception as e:
+                    print(f"Error saving time limit checkpoint: {e}")
+                    if os.path.exists(temp_checkpoint_path):
+                        os.remove(temp_checkpoint_path)
             break
         
         quantizer.register_hook()
@@ -175,14 +236,31 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
         
         # Save checkpoint at checkpoint_freq intervals
         if checkpoint_path and (epoch + 1) % checkpoint_freq == 0:
-            torch.save({
-                'epoch': epoch + 1,
-                'model_state_dict': model.state_dict(),
-                'optimizer_state_dict': opt.state_dict(),
-                'losses': losses,
-                'completed': False
-            }, checkpoint_path)
-            print(f"Checkpoint saved at epoch {epoch + 1}")
+            # Save to temporary file first, then rename (atomic operation)
+            temp_checkpoint_path = f"{checkpoint_path}.tmp"
+            try:
+                torch.save({
+                    'epoch': epoch + 1,
+                    'model_state_dict': model.state_dict(),
+                    'optimizer_state_dict': opt.state_dict(),
+                    'losses': losses,
+                    'completed': False
+                }, temp_checkpoint_path)
+                
+                # Create backup of previous checkpoint if it exists
+                if os.path.exists(checkpoint_path):
+                    backup_path = f"{checkpoint_path}.bak"
+                    if os.path.exists(backup_path):
+                        os.remove(backup_path)
+                    os.rename(checkpoint_path, backup_path)
+                
+                # Atomic rename operation
+                os.rename(temp_checkpoint_path, checkpoint_path)
+                print(f"Checkpoint saved at epoch {epoch + 1}")
+            except Exception as e:
+                print(f"Error saving checkpoint: {e}")
+                if os.path.exists(temp_checkpoint_path):
+                    os.remove(temp_checkpoint_path)
                 
         quantizer.remove_hook()
 
@@ -218,14 +296,32 @@ def train_tq_model(model, num_meas_qubits, opt, loss, data_loader, test_data_loa
     
     # Mark training as completed if we finished all epochs
     if checkpoint_path and epoch == epochs - 1:
-        torch.save({
-            'epoch': epochs,
-            'model_state_dict': model.state_dict(),
-            'optimizer_state_dict': opt.state_dict(),
-            'losses': losses,
-            'val_loss': ret_val[0] if ret_val else None,
-            'accuracy': ret_val[1] if len(ret_val) > 1 else None,
-            'completed': True
-        }, checkpoint_path)
+        # Save to temporary file first, then rename (atomic operation)
+        temp_checkpoint_path = f"{checkpoint_path}.tmp"
+        try:
+            torch.save({
+                'epoch': epochs,
+                'model_state_dict': model.state_dict(),
+                'optimizer_state_dict': opt.state_dict(),
+                'losses': losses,
+                'val_loss': ret_val[0] if ret_val else None,
+                'accuracy': ret_val[1] if len(ret_val) > 1 else None,
+                'completed': True
+            }, temp_checkpoint_path)
+            
+            # Create backup of previous checkpoint if it exists
+            if os.path.exists(checkpoint_path):
+                backup_path = f"{checkpoint_path}.bak"
+                if os.path.exists(backup_path):
+                    os.remove(backup_path)
+                os.rename(checkpoint_path, backup_path)
+            
+            # Atomic rename operation
+            os.rename(temp_checkpoint_path, checkpoint_path)
+            print(f"Final checkpoint saved")
+        except Exception as e:
+            print(f"Error saving final checkpoint: {e}")
+            if os.path.exists(temp_checkpoint_path):
+                os.remove(temp_checkpoint_path)
         
     return ret_val
