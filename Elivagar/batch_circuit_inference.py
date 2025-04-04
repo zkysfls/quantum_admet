@@ -25,6 +25,7 @@ def main():
     # Performance tuning options
     parser.add_argument('--batch_size', default=10, type=int, help='number of circuits to run in a batch')
     parser.add_argument('--num_processes', default=None, type=int, help='number of parallel processes to use (defaults to min(4, CPU count))')
+    parser.add_argument('--disable_parallel', action='store_true', help='disable parallel processing (use only batching)')
     parser.add_argument('--num_shots', default=1024, type=int, help='the number of shots executed to compute expectation values')
     parser.add_argument('--num_test_samples', default=None, type=int, help='the number of test samples to evaluate circuits on')
     
@@ -89,6 +90,12 @@ def main():
             args.device_properties_file, args.device_name == 'rigetti_aspen_m_3'
         )
     
+    # Force single process if parallel is disabled
+    if args.disable_parallel:
+        num_processes = 1
+    else:
+        num_processes = args.num_processes
+    
     # Run optimized inference with batching and parallelization
     run_batched_parallel_inference(
         args.circs_dir, args.circ_prefix, args.num_circs, args.num_runs_per_circ,
@@ -99,7 +106,7 @@ def main():
         args.transpiler_opt_level, args.file_suffix, args.file_type, index_map, 
         args.results_save_dir, args.pick_best, args.use_quantumnat, 
         args.quantumnat_trained_dir, args.is_regression,
-        args.batch_size, args.num_processes
+        args.batch_size, num_processes
     )
     
     # Print total execution time
@@ -108,4 +115,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main() 
+    main()
