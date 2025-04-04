@@ -27,8 +27,9 @@ def main():
     parser.add_argument('--num_candidates_per_circ', default=100, type=int,help='number of candidate circuits to evaluate for every circuit trained')
     parser.add_argument('--save_dir', default=None, help='folder to save the generated circuits, trained models, and training results in')
     parser.add_argument('--learning_rate', type=float, default=0.01, help='learning rate')    
-    parser.add_argument('--dataset_file_extension', default='npy', help='file extension for the dataset files')  
-    parser.add_argument('--checkpoint_freq', type=int, default=1, help='frequency of saving checkpoints (in number of circuits)')
+    parser.add_argument('--dataset_file_extension', default='npy', help='file extension for the dataset files')
+    parser.add_argument('--is_regression', type=bool, default=False, help='Task is regression or not')
+    parser.add_argument('--checkpoint_freq', type=int, default=1, help='checkpoint freq')
     parser.add_argument('--resume', action='store_true', help='resume training from the latest checkpoint')
     parser.add_argument('--time_limit', type=int, default=None, help='time limit in seconds for the training process')
     args = parser.parse_args()
@@ -62,7 +63,7 @@ def main():
                             args.num_data_for_rep_cap, args.num_params_for_rep_cap,
                             args.num_cdcs, args.num_candidates_per_circ,
                             args.num_circs, args.num_runs_per_circ, args.noise_importance,
-                            args.save_dir, args.learning_rate, args.dataset_file_extension,
+                            args.save_dir, args.learning_rate, args.dataset_file_extension, args.is_regression,
                             args.checkpoint_freq, args.resume, args.time_limit)
     
 if __name__ == '__main__':

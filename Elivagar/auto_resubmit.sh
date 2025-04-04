@@ -6,7 +6,7 @@ RESULTS_DIR="../../candidate_cirs/32_params_7_qubits/ibm_rensselaer/elivagar_020
 # Total number of trials needed
 TOTAL_TRIALS=250
 # Path to your training job script
-JOB_SCRIPT="train_job.sh"
+JOB_SCRIPT="../../run_train.sh"
 # Maximum number of resubmissions (as a safety measure)
 MAX_RESUBMISSIONS=50
 
@@ -71,9 +71,7 @@ while [ $resubmit_count -lt $MAX_RESUBMISSIONS ]; do
                 sleep 30
             fi
         else
-            # Job is still in queue, extract and display status
-            job_status=$(echo "$squeue_output" | awk '{print $5}')
-            echo "Job $job_id status: $job_status ($(date))"
+            # Job is still in queue
             empty_squeue_count=0  # Reset counter
             sleep 60  # Check every minute
         fi
