@@ -7,10 +7,14 @@ from functools import partial
 from qiskit_aer import AerSimulator
 from qiskit.primitives import BackendSamplerV2
 from qiskit.compiler import transpile
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
+from scipy import stats
 
 from elivagar.circuits.arbitrary import get_circ_params
 from elivagar.circuits.create_circuit import create_qiskit_circ, create_gate_circ
-from elivagar.inference.inference_metrics import mse_batch_loss, mse_vec_batch_loss, batch_acc, vec_batch_acc
+from elivagar.inference.inference_metrics import mse_batch_loss, mse_vec_batch_loss, batch_acc, vec_batch_acc, calculate_extended_metrics, plot_quantum_confusion_matrix, plot_quantum_pr_curve
 from elivagar.inference.quantumnat import quantize_and_normalize
 from elivagar.utils.datasets import load_dataset
 
@@ -272,10 +276,61 @@ def batched_inference(circ_dir, device_name, num_runs, num_qubits, meas_qubits, 
         run_time = time.time() - run_start_time
         print(f'Run {run_index + 1} completed in {run_time:.2f}s | Loss: {val_loss:.4f} | Acc: {acc:.4f}')
         
-        # Save intermediate results
-        np.savetxt(os.path.join(device_results_save_dir, f'val_losses_inference_only{file_suffix}.txt'), losses_list)
-        np.savetxt(os.path.join(device_results_save_dir, f'accs_inference_only{file_suffix}.txt'), accs_list)
-    
+        # Add visualization and additional metrics
+        if is_regression:
+            # Create DataFrame for plotting
+            data = pd.DataFrame({
+                'x': np.array(list(range(len(y_test.flatten()))) + list(range(len(val_exps.flatten())))),
+                'y': np.concatenate([y_test.flatten(), val_exps.flatten()]),
+                'label': ['y_test'] * len(y_test.flatten()) + ['val_exps'] * len(val_exps.flatten())
+            })
+            correlation, pvalue = stats.spearmanr(val_exps, y_test)
+            print(f'Spearman correlation: {correlation:.4f} | p-value: {pvalue:.4f}')
+            # Plot using seaborn's lmplot
+            sns.lmplot(x='x', y='y', hue='label', data=data)
+            plt.title('X_test vs y_test and val_exps')
+            plt.xlabel('X_test')
+            plt.ylabel('y')
+            plt.savefig(os.path.join(device_results_save_dir, f'lmplot_{run_index+1}.png'))
+            plt.close()
+            
+            # Save regression metrics
+            np.savetxt(os.path.join(device_results_save_dir, f'reg_val_losses_inference_only{file_suffix}.txt'), losses_list)
+            np.savetxt(os.path.join(device_results_save_dir, f'reg_val_spearmanr{file_suffix}.txt'), np.array([correlation]))
+        else:
+            # Calculate extended metrics for classification
+            metrics = calculate_extended_metrics(val_exps, y_test, True, os.path.join(device_results_save_dir, f'pr_curve_{run_index+1}.png'))
+            all_metrics.append(metrics)
+            
+            print(f'Run {run_index + 1} Metrics:')
+            for metric_name, value in metrics.items():
+                print(f'{metric_name}: {value:.4f}')
+            
+            # Save metrics and visualizations
+            np.savetxt(os.path.join(device_results_save_dir, f'val_losses_inference_only{file_suffix}.txt'), losses_list)
+            np.savetxt(os.path.join(device_results_save_dir, f'accs_inference_only{file_suffix}.txt'), accs_list)
+            
+            # Plot and save visualizations for best run
+            if len(all_metrics) > 0:
+                best_run_idx = np.argmax([m['accuracy'] for m in all_metrics])
+                plot_quantum_confusion_matrix(
+                    all_predictions[best_run_idx],
+                    y_test,
+                    os.path.join(device_results_save_dir, f'confusion_matrix{file_suffix}.png')
+                )
+                plot_quantum_pr_curve(
+                    all_predictions[best_run_idx],
+                    y_test,
+                    os.path.join(device_results_save_dir, f'pr_curve{file_suffix}.png')
+                )
+            
+                # Save detailed metrics to file
+                with open(os.path.join(device_results_save_dir, f'detailed_metrics{file_suffix}.txt'), 'w') as f:
+                    for i, metrics in enumerate(all_metrics):
+                        f.write(f'Run {i+1}:\n')
+                        for metric_name, value in metrics.items():
+                            f.write(f'{metric_name}: {value}\n')
+        
     total_time = time.time() - start_time
     print(f'Completed all runs in {total_time:.2f}s')
     
@@ -326,6 +381,7 @@ def run_batched_parallel_inference(circ_dir, circ_prefix, num_circs, num_runs, n
         batch_size (int): Number of circuits to run in a batch
         num_processes (int): Number of parallel processes to use
     """
+    print(f'dataset: {dataset} | is_regression: {is_regression}')
     # Load dataset
     x_train, y_train, x_test, y_test = load_dataset(dataset, embed_type, num_data_reps, file_type, is_regression)
     
