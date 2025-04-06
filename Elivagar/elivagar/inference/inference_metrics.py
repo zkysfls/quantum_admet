@@ -58,8 +58,8 @@ def calculate_extended_metrics(preds, labels, plot, save_path):
     probs = np.clip(probs, 0, 1)
     precision, recall, _ = precision_recall_curve(labels_binary, probs)
     metrics['pr_auc'] = auc(recall, precision)
-    print("precision: ", precision)
-    print("recall: ", recall)
+    #print("precision: ", precision)
+    #print("recall: ", recall)
 
     # Plot PR curve if requested
     if plot:

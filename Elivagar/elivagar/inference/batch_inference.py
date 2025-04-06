@@ -410,6 +410,18 @@ def run_batched_parallel_inference(circ_dir, circ_prefix, num_circs, num_runs, n
             curr_circ_dir = circ_dir
         else:
             curr_circ_dir = os.path.join(circ_dir, f'{circ_prefix}_{i + 1}')
+
+        # Print the selected circuit index from sel_circuit_ind.txt
+        try:
+            sel_circuit_ind_path = os.path.join(curr_circ_dir, 'sel_circuit_ind.txt')
+            if os.path.exists(sel_circuit_ind_path):
+                sel_circuit_ind = np.genfromtxt(sel_circuit_ind_path)
+                print(f"Selected circuit index for trial_{i+1}: {int(sel_circuit_ind)}")
+        except Exception as e:
+            print(f"Could not read selected circuit index: {e}")
+
+
+
         
         # Store original circuit directory
         original_circ_dir = curr_circ_dir
