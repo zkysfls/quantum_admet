@@ -11,6 +11,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 from scipy import stats
+import json
+import datetime
 
 from elivagar.circuits.arbitrary import get_circ_params
 from elivagar.circuits.create_circuit import create_qiskit_circ, create_gate_circ
@@ -454,5 +456,155 @@ def run_batched_parallel_inference(circ_dir, circ_prefix, num_circs, num_runs, n
     top_accs = np.sort(all_accs)[max(0, len(all_accs)-5):]
     print(f"Completed all circuits in {total_time:.2f}s")
     print(f"Mean of top accuracies: {np.mean(top_accs):.4f}")
+    
+    return all_accs 
+
+
+def run_batched_parallel_inference_with_progress(circ_dir, circ_prefix, num_circs, num_runs, num_qubits, 
+                                  meas_qubits, device_name, noise_model, basis_gates,
+                                  coupling_map, dataset, embed_type, num_data_reps,
+                                  num_test_samples=None, human_design=False, compute_noiseless=False,
+                                  use_qubit_mapping=False, num_shots=1024, qubit_mapping_filename=None,
+                                  transpile_opt_level=0, file_suffix='', file_type='npy', index_map=None, 
+                                  results_save_dir='', pick_best=False, use_quantumnat=False, 
+                                  quantumnat_trained_dir=None, is_regression=False,
+                                  batch_size=10, num_processes=None, progress_file=None):
+    """
+    Run batched parallel inference with progress tracking.
+    Wraps run_batched_parallel_inference and adds progress tracking functionality.
+    
+    Additional Args:
+        progress_file (str): Path to JSON file tracking processing progress
+    """
+    # Initialize or read progress file
+    if progress_file and os.path.exists(progress_file):
+        try:
+            with open(progress_file, 'r') as f:
+                progress = json.load(f)
+            completed_trials = progress.get('completed_trials', [])
+            print(f"Found progress file with {len(completed_trials)} completed trials")
+        except Exception as e:
+            print(f"Error reading progress file: {e}")
+            completed_trials = []
+    else:
+        if progress_file:
+            # Initialize new progress file
+            progress = {
+                "total_trials": num_circs,
+                "completed_trials": [],
+                "last_updated": datetime.datetime.now().isoformat()
+            }
+            with open(progress_file, 'w') as f:
+                json.dump(progress, f, indent=2)
+        completed_trials = []
+    
+    # Determine remaining trials to process
+    remaining_trials = [i for i in range(num_circs) if i not in completed_trials]
+    print(f"Remaining trials to process: {len(remaining_trials)}/{num_circs}")
+    
+    if not remaining_trials:
+        print("All trials have been processed already!")
+        return []
+    
+    # Load dataset
+    x_train, y_train, x_test, y_test = load_dataset(dataset, embed_type, num_data_reps, file_type, is_regression)
+    
+    # Set up simulator
+    noisy_dev = AerSimulator(noise_model=noise_model)
+    
+    # Process each remaining circuit
+    all_accs = []
+    start_time = time.time()
+    
+    for trial_idx in remaining_trials:
+        circ_start_time = time.time()
+        print(f"\nProcessing circuit {trial_idx+1}/{num_circs}")
+        
+        # Sample test data if needed
+        if num_test_samples:
+            sel_inds = np.random.choice(len(x_test), num_test_samples, False)
+            curr_x_test = x_test[sel_inds]
+            curr_y_test = y_test[sel_inds]
+        else:
+            curr_x_test = x_test
+            curr_y_test = y_test
+        
+        # Get circuit directory
+        if human_design:
+            curr_circ_dir = circ_dir
+        else:
+            curr_circ_dir = os.path.join(circ_dir, f'{circ_prefix}_{trial_idx + 1}')
+
+        # Print selected circuit index
+        try:
+            sel_circuit_ind_path = os.path.join(curr_circ_dir, 'sel_circuit_ind.txt')
+            if os.path.exists(sel_circuit_ind_path):
+                sel_circuit_ind = np.genfromtxt(sel_circuit_ind_path)
+                print(f"Selected circuit index for trial_{trial_idx+1}: {int(sel_circuit_ind)}")
+        except Exception as e:
+            print(f"Could not read selected circuit index: {e}")
+        
+        # Store original circuit directory
+        original_circ_dir = curr_circ_dir
+        curr_results_save_dir = os.path.join(curr_circ_dir, results_save_dir)
+        
+        # Get qubit mapping if needed
+        if use_qubit_mapping:
+            circ_dir_base = os.path.dirname(os.path.dirname(curr_circ_dir))
+            mapping_circ_dir = os.path.join(circ_dir_base, f'circ_{trial_idx+1}')
+            qubit_mapping = np.genfromtxt(os.path.join(mapping_circ_dir, qubit_mapping_filename))
+        else:
+            qubit_mapping = None
+        
+        try:
+            # Run batched inference
+            losses_list, accs_list = batched_inference(
+                original_circ_dir, device_name, num_runs, num_qubits, meas_qubits,
+                noisy_dev, basis_gates, coupling_map, qubit_mapping,
+                curr_x_test, curr_y_test, num_shots, transpile_opt_level,
+                batch_size, num_processes, pick_best, use_quantumnat,
+                quantumnat_trained_dir, curr_results_save_dir, file_suffix,
+                compute_noiseless, is_regression
+            )
+            
+            if accs_list:
+                all_accs.append(accs_list[0])
+            
+            # Update progress file
+            if progress_file:
+                try:
+                    with open(progress_file, 'r') as f:
+                        progress = json.load(f)
+                    
+                    if trial_idx not in progress['completed_trials']:
+                        progress['completed_trials'].append(trial_idx)
+                        progress['last_updated'] = datetime.datetime.now().isoformat()
+                        
+                        with open(progress_file, 'w') as f:
+                            json.dump(progress, f, indent=2)
+                            
+                    print(f"Updated progress: {len(progress['completed_trials'])}/{num_circs} trials completed")
+                except Exception as e:
+                    print(f"Warning: Could not update progress file: {e}")
+            
+        except Exception as e:
+            print(f"Error processing circuit {trial_idx+1}: {e}")
+        
+        circ_time = time.time() - circ_start_time
+        print(f"Circuit {trial_idx+1} completed in {circ_time:.2f}s")
+        
+        # Check remaining time with a 5-minute buffer
+        elapsed_time = time.time() - start_time
+        if elapsed_time > 5 * 3600 + 55 * 60:  # 5 hours and 55 minutes (5-minute buffer)
+            print("Approaching time limit, saving progress and exiting")
+            break
+    
+    total_time = time.time() - start_time
+    if all_accs:
+        top_accs = np.sort(all_accs)[max(0, len(all_accs)-5):]
+        print(f"Completed {len(all_accs)} circuits in {total_time:.2f}s")
+        print(f"Mean of top accuracies: {np.mean(top_accs):.4f}")
+    else:
+        print(f"Completed processing in {total_time:.2f}s but no accuracy metrics were collected")
     
     return all_accs 

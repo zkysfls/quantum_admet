@@ -6,7 +6,7 @@ import qiskit_aer.noise as noise
 
 from elivagar.utils.dataset_circuit_hyperparams import dataset_circuit_hyperparams
 from elivagar.utils.create_noise_models import get_noise_model, convert_braket_properties_to_qiskit_noise_model
-from elivagar.inference.batch_inference import run_batched_parallel_inference
+from elivagar.inference.batch_inference import run_batched_parallel_inference_with_progress
 
 
 def main():
@@ -96,8 +96,11 @@ def main():
     else:
         num_processes = args.num_processes
     
-    # Run optimized inference with batching and parallelization
-    run_batched_parallel_inference(
+    # Fixed progress file path
+    progress_file = "/gpfs/u/home/PCPF/PCPFknng/scratch/eval_scripts/ames_eval/ames_eval_progress.json"
+    
+    # Run optimized inference with batching, parallelization and progress tracking
+    run_batched_parallel_inference_with_progress(
         args.circs_dir, args.circ_prefix, args.num_circs, args.num_runs_per_circ,
         args.num_qubits, meas_qubits, args.device_name, noise_model, basis_gates,
         coupling_map, args.dataset, args.encoding_type, args.num_data_reps,
@@ -106,7 +109,7 @@ def main():
         args.transpiler_opt_level, args.file_suffix, args.file_type, index_map, 
         args.results_save_dir, args.pick_best, args.use_quantumnat, 
         args.quantumnat_trained_dir, args.is_regression,
-        args.batch_size, num_processes
+        args.batch_size, num_processes, progress_file
     )
     
     # Print total execution time
