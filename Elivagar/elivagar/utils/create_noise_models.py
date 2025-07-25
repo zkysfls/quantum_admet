@@ -170,12 +170,13 @@ def get_real_backend_dev(backend_name, num_qubits):
     return dev
 
 
-def get_noise_model(device_name):
+def get_noise_model(device_name, token, instance):
     try:
         # Replace IBMQ with QiskitRuntimeService
         service = QiskitRuntimeService(
-            channel="ibm_quantum",
-            token='56c59028c454571ffabe46350270b3c21aab39072ea933dddc8836de91d0d15b00b20c7082b86fd3dd0f210ead79d6341d16807493b6cd19a209f3f19b66b64b'
+            channel="ibm_cloud",
+            token=token,
+            instance=instance
             )
     except:
         service = QiskitRuntimeService()

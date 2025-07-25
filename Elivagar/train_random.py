@@ -130,7 +130,12 @@ def generate_random_circuits(save_dir, num_circs, num_qubits, num_embeds, num_pa
             )            
             
         np.savetxt(os.path.join(curr_circ_dir, 'gates.txt'), circ_gates, fmt="%s")
-        np.savetxt(os.path.join(curr_circ_dir, 'gate_params.txt'), gate_params, fmt="%s")
+        #print(gate_params)
+        with open(os.path.join(curr_circ_dir, 'gate_params.txt'), 'w') as f:
+            for params in gate_params:
+                # Convert list to string with brackets and proper spacing
+                line = str(params)
+                f.write(line + '\n')
         np.savetxt(os.path.join(curr_circ_dir, 'inputs_bounds.txt'), inputs_bounds)
         np.savetxt(os.path.join(curr_circ_dir, 'weights_bounds.txt'), weights_bounds)
 
@@ -196,7 +201,7 @@ def main():
     if args.dataset is None:
         raise ValueError('Dataset cannot be None, please enter a valid dataset.')
         
-    curr_dataset_hyperparams = dataset_circuit_hyperparams[args.dataset]
+    # curr_dataset_hyperparams = dataset_circuit_hyperparams[args.dataset]
         
     if args.num_qubits is None:
         args.num_qubits = curr_dataset_hyperparams['num_qubits']

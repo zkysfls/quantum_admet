@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--dataset', default=None, help='which dataset to train the circuits on')
     parser.add_argument('--num_qubits', default=None, type=int, help='number of qubits used by the generated circuits')
     parser.add_argument('--num_circs', default=25, type=int, help='number of circuits to perform inference for')
+    parser.add_argument('--trial_ids', nargs='+', type=int, default=None, help='list of trial ids to run')
     parser.add_argument('--num_meas_qubits', type=int, default=None, help='number of qubits to measure in each circuit')
     parser.add_argument('--num_runs_per_circ', default=5, type=int, help='number of training runs for each circuit')
     parser.add_argument('--encoding_type', default=None, help='the encoding type to use for the data')
@@ -41,7 +42,13 @@ def main():
     parser.add_argument('--pick_best', action='store_true', help='pick the best training runs for the circuit or not')
     parser.add_argument('--use_quantumnat', action='store_true', help='use quantumnat or not')
     parser.add_argument('--quantumnat_trained_dir', default='', help='the folder where the quantumnat-trained models are stored')
-    parser.add_argument('--is_regression', default=False, help='whether the task is regression or not')
+    parser.add_argument('--is_regression', action='store_true', help='whether the task is regression or not')
+    
+    # Real hardware execution parameters
+    parser.add_argument('--use_real_backend', action='store_true', help='use real IBM quantum hardware instead of simulator')
+    parser.add_argument('--ibm_token', default=None, help='IBM Quantum authentication token')
+    parser.add_argument('--ibm_instance', default=None, help='IBM Quantum instance (hub/group/project)')
+    parser.add_argument('--backend_name', default=None, help='specific IBM backend name (if different from device_name)')
     
     args = parser.parse_args()
     
@@ -68,7 +75,7 @@ def main():
     start = time.time()
     
     if args.device_properties_file is None:
-        noise_model, basis_gates, coupling_map = get_noise_model(args.device_name)
+        noise_model, basis_gates, coupling_map = get_noise_model(args.device_name, args.ibm_token, args.ibm_instance)
         index_map = None
     else:
         noise_model, index_map, basis_gates, coupling_map = convert_braket_properties_to_qiskit_noise_model(
@@ -82,7 +89,9 @@ def main():
         args.num_test_samples, args.human_design, args.compute_noiseless,
         args.use_qubit_mapping, args.num_shots, args.qubit_mapping_filename,
         args.transpiler_opt_level, args.file_suffix, 'npy', index_map, args.results_save_dir,
-        args.pick_best, args.use_quantumnat, args.quantumnat_trained_dir, args.is_regression
+        args.pick_best, args.use_quantumnat, args.quantumnat_trained_dir, args.is_regression,
+        args.use_real_backend, args.ibm_token, args.ibm_instance, args.backend_name,
+        trial_ids=args.trial_ids
     )    
     
     print('Time taken for', args.dataset, time.time() - start)

@@ -3,6 +3,7 @@ import numpy as np
 import pickle as pkl
 import pennylane as qml
 import os
+import warnings
 from sklearn.metrics import f1_score, precision_recall_curve, auc, confusion_matrix
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -14,6 +15,11 @@ from qiskit.primitives import BackendSamplerV2
 from qiskit_aer import AerSimulator
 from qiskit.compiler import transpile
 from qiskit.transpiler import Layout
+
+# Suppress IBM Quantum Platform migration warning
+warnings.filterwarnings("ignore", message=".*IBM Quantum Platform is moving.*", category=UserWarning)
+
+from qiskit_ibm_runtime import SamplerV2 as Sampler
 
 from elivagar.circuits.arbitrary import get_circ_params
 from elivagar.circuits.create_circuit import create_qiskit_circ, create_gate_circ
@@ -50,7 +56,8 @@ def run_qiskit_circ(circuit, dev, num_meas_qubits, num_shots=1024, transpile_cir
                            initial_layout=list(qubit_mapping), optimization_level=opt_level)
     
     # outputs = execute(circuit, backend=dev, shots=num_shots).result().get_counts()
-    sampler = BackendSamplerV2(backend=dev)
+    # sampler = BackendSamplerV2(backend=dev)
+    sampler = Sampler(dev)
     result = sampler.run([circuit], shots=num_shots).result()
     # Get counts from the BitArray data
     outputs = result[0].data.c.get_counts()
@@ -85,6 +92,8 @@ def tq_model_inference_on_noisy_sim_qiskit(circ_dir, device_name, num_runs, num_
     """
     Peform inference on test data x_test using a noisy simulator noisy_dev with a trained circuit stored in circ_dir.
     """
+
+    print('in tq_model_inference_on_noisy_sim_qiskit is_regression', is_regression)
     num_meas_qubits = len(meas_qubits)
     circ_gates, gate_params, inputs_bounds, weights_bounds = get_circ_params(circ_dir)
     circ_creator = create_qiskit_circ(circ_gates, gate_params, inputs_bounds,
@@ -179,6 +188,7 @@ def tq_model_inference_on_noisy_sim_qiskit(circ_dir, device_name, num_runs, num_
 
 
         if is_regression:
+            print('regression')
             # Create DataFrame for plotting
             data = pd.DataFrame({
                 'x': np.array(list(range(len(y_test.flatten()))) + list(range(len(val_exps.flatten())))),
@@ -198,6 +208,7 @@ def tq_model_inference_on_noisy_sim_qiskit(circ_dir, device_name, num_runs, num_
                 np.savetxt(os.path.join(device_results_save_dir, f'reg_val_losses_inference_only{file_suffix}.txt'), losses_list)
                 np.savetxt(os.path.join(device_results_save_dir, f'reg_val_spearmanr{file_suffix}.txt'), np.array([correlation]))
         else:
+            print('classification')
             # Calculate metrics
             metrics = calculate_extended_metrics(val_exps, y_test, True, os.path.join(device_results_save_dir, f'pr_curve_{run_index+1}.png'))
             all_metrics.append(metrics)
@@ -283,23 +294,52 @@ def tq_model_inference_on_noisy_sim_pennylane(circ_dir, device_name, num_runs, m
 def run_noisy_inference_for_tq_circuits_qiskit(circ_dir, circ_prefix, num_circs, num_runs, num_qubits, meas_qubits, device_name, noise_model, basis_gates,
                                                coupling_map, dataset, embed_type, num_data_reps, num_test_samples=None, human_design=False, compute_noiseless=False,
                                                use_qubit_mapping=False, num_shots=1024, qubit_mapping_file_name=None, transpile_opt_level=0, file_suffix='', file_type='npy',
-                                               index_map=None, results_save_dir=None, pick_best=False, use_quantumnat=False, quantumnat_trained_dir=None, is_regression=False):
+                                               index_map=None, results_save_dir=None, pick_best=False, use_quantumnat=False, quantumnat_trained_dir=None, is_regression=False,
+                                               use_real_backend=False, ibm_token=None, ibm_instance=None, backend_name=None, trial_ids=None):
     """
     Run noisy inference for TQ circuits in the same folder - used to perform infrence for all ex. random, human designed, etc. circuits with one call.
     """
 
     
-
+    print('is_regression', is_regression)
     x_train, y_train, x_test, y_test = load_dataset(dataset, embed_type, num_data_reps, file_type, is_regression)
     
-    if noise_model is None and 'ibm' in device_name:
-        noise_model, basis_gates, coupling_map = get_noise_model(device_name)
+    if use_real_backend:
+        from qiskit_ibm_runtime import QiskitRuntimeService
         
-    noisy_dev = AerSimulator(noise_model=noise_model)
+        # Set up real IBM backend
+        try:
+            service = QiskitRuntimeService(
+                channel="ibm_cloud",
+                token=ibm_token,
+                instance=ibm_instance
+            )
+        except:
+            service = QiskitRuntimeService()
+        
+        # Use specified backend or device_name
+        target_backend = backend_name if backend_name else device_name
+        noisy_dev = service.backend(target_backend)
+        
+        print(f"Using real IBM backend: {noisy_dev.name}")
+        print(f"Backend status: {noisy_dev.status()}")
+        
+        # Get real device properties if not provided
+        if noise_model is None:
+            noise_model, basis_gates, coupling_map = get_noise_model(target_backend)
+    else:
+                 # Original simulator logic
+        if noise_model is None and 'ibm' in device_name:
+            noise_model, basis_gates, coupling_map = get_noise_model(device_name)
+            
+        noisy_dev = AerSimulator(noise_model=noise_model)
     
     all_accs = []
     
-    for i in range(num_circs):
+    if trial_ids is None:
+        trial_ids = [i + 1 for i in range(num_circs)]
+
+    for i in trial_ids:
         if num_test_samples:
             sel_inds = np.random.choice(len(x_test), num_test_samples, False)
 
@@ -309,7 +349,7 @@ def run_noisy_inference_for_tq_circuits_qiskit(circ_dir, circ_prefix, num_circs,
         if human_design:
             curr_circ_dir = circ_dir
         else:
-            curr_circ_dir = os.path.join(circ_dir, f'{circ_prefix}_{i + 1}')
+            curr_circ_dir = os.path.join(circ_dir, f'{circ_prefix}_{i}')
             
 
         # Store original circuit directory
@@ -318,10 +358,17 @@ def run_noisy_inference_for_tq_circuits_qiskit(circ_dir, circ_prefix, num_circs,
         curr_results_save_dir = os.path.join(curr_circ_dir, results_save_dir)
             
         if use_qubit_mapping:
-            # Temporarily modify path just for qubit mapping
+             # Read the actual circuit index from sel_circuit_ind.txt
+            sel_circuit_ind_file = os.path.join(curr_circ_dir, 'sel_circuit_ind.txt')
+            if os.path.exists(sel_circuit_ind_file):
+                circ_id = int(np.genfromtxt(sel_circuit_ind_file))
+            else:
+                raise FileNotFoundError(f"sel_circuit_ind.txt not found in {curr_circ_dir}")
+    
+            # Use the actual circuit ID to find the mapping
             circ_dir_base = os.path.dirname(os.path.dirname(curr_circ_dir))
             print('Circ dir base:', circ_dir_base)
-            mapping_circ_dir = os.path.join(circ_dir_base, f'circ_{i+1}')
+            mapping_circ_dir = os.path.join(circ_dir_base, f'circ_{circ_id}')
             qubit_mapping = np.genfromtxt(os.path.join(mapping_circ_dir, qubit_mapping_file_name))
         else:
             qubit_mapping = None
